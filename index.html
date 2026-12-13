@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ピンポン・リフティングMR</title>
+<meta name="claude:search" content="ブラウザで遊ぶ卓球のリフティング（玉つき）ゲーム。Meta Quest 3のWebXRでパススルーのMRになり、コントローラーに付いたラケットでピンポン玉を何回連続でつけるかに挑戦する。玉は現実の床や机でもはねる。PCではマウスでラケットを動かして試せる。table tennis keepy-uppy, ping pong ball bouncing drill, mixed reality game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d3567;--deep:#071d39;--ink:#f3f7fc;--mute:#b8cbe3;--ball:#ff8a1f;--red:#e0383e;--num:"Dela Gothic One","Zen Kaku Gothic New",sans-serif;--txt:"Zen Kaku Gothic New",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--txt);overflow-x:clip}
+h1,h2{font-family:var(--num);font-weight:400;line-height:1.1;margin:0}
+h2{font-size:26px;margin-bottom:14px}
+h3{font-size:17px;margin:0 0 6px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:18px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding-block:22px 18px}
+.top .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;--claude-color:#fff;--claude-background:rgba(255,255,255,.12);--claude-font-family:var(--txt)}
+.top h1{font-size:clamp(32px,6vw,50px);letter-spacing:.01em}
+.top h1 span{color:var(--ball);margin-left:.25em}
+.top p{margin:10px 0 0;max-width:62ch;color:var(--mute)}
+</style>
+<header class="top wrap">
+  <claude-header class="bar"><h1>ピンポン・リフティング<span>MR</span></h1></claude-header>
+  <p>ラケットの上でピンポン玉をつき続けて、連続回数に挑戦するゲームだよ。Quest 3のブラウザで開くと、自分の部屋の床や机で玉がはねるMRで遊べるよ！</p>
+</header>
+
+<style>
+#stage{position:relative;height:clamp(380px,64vh,660px);background:radial-gradient(120% 90% at 50% 0%,#1f5e9f 0%,#0b2d57 58%,#061a33 100%);overflow:hidden;border-block:3px solid #fff;user-select:none;-webkit-user-select:none}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block}
+#stage.playing #c{touch-action:none;cursor:none}
+.hud{position:absolute;inset:12px 18px auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.hud small{display:block;font-weight:700;font-size:14px;color:var(--mute)}
+.combo b{display:inline-block;font:400 clamp(58px,11vw,104px)/1 var(--num)}
+.combo i{font-style:normal;font-weight:700;margin-left:6px}
+.best{text-align:right}
+.best b{font:400 clamp(30px,5vw,40px)/1.1 var(--num);color:var(--ball)}
+#hMsg,#hHint{position:absolute;left:12px;right:12px;bottom:110px;margin:0;text-align:center;font-weight:700;font-size:19px;pointer-events:none;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+#hHint{bottom:80px;font-size:16px;color:var(--ball)}
+.cta,.pcbar{position:absolute;left:0;right:0;bottom:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:0 12px}
+.cta button,.pcbar button{min-height:48px;padding:0 22px;border-radius:999px;border:2px solid #fff;background:rgba(6,26,51,.6);font-weight:700;font-size:17px}
+.cta .go{background:var(--ball);border-color:var(--ball);color:#241000}
+.cta button:disabled{opacity:.4;cursor:not-allowed}
+#loadErr{position:absolute;inset:auto 16px 50% 16px;text-align:center;font-weight:700}
+.status{margin:0;padding:10px 18px;background:var(--deep);color:var(--mute);font-size:15px;text-align:center}
+.status b{color:#fff}
+</style>
+<section id="stage" aria-label="ゲーム画面">
+  <canvas id="c"></canvas>
+  <div class="hud">
+    <div class="combo"><small id="hLabel">デモ</small><b id="hCombo">0</b><i>回</i></div>
+    <div class="best"><small>ベスト</small><b id="hBest">0</b></div>
+  </div>
+  <p id="hMsg"></p>
+  <p id="hHint"></p>
+  <div class="cta" id="cta">
+    <button id="bAR" class="go" disabled>MRで遊ぶ</button>
+    <button id="bVR" disabled hidden>VRで遊ぶ</button>
+    <button id="bPC">PCで試す</button>
+  </div>
+  <div class="pcbar" id="pcbar" hidden>
+    <button id="bServe">ボールを出す</button>
+    <button id="bQuit">やめる</button>
+  </div>
+  <p id="loadErr" hidden>3Dライブラリを読み込めなかったよ。ネットにつながってるか確認してね。</p>
+</section>
+<p class="status" id="xrStatus">XRに対応してるか確認してるよ…</p>
+
+<style>
+.set{padding-block:30px 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px 22px}
+.opt>span{display:block;font-weight:700;font-size:15px;margin-bottom:6px;color:var(--mute)}
+.seg{display:flex;border:2px solid #fff;border-radius:12px;overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;background:transparent;font-weight:700;font-size:16px;padding:0 8px}
+.seg button+button{border-left:2px solid rgba(255,255,255,.5)}
+.seg button[aria-pressed=true]{background:#fff;color:var(--bg)}
+</style>
+<section class="set wrap">
+  <h2>設定</h2>
+  <div class="grid">
+    <div class="opt"><span>ラケットを持つ手</span><div class="seg" data-k="hand"><button data-v="right">右手</button><button data-v="left">左手</button></div></div>
+    <div class="opt"><span>ルール</span><div class="seg" data-k="mode"><button data-v="normal">ふつう</button><button data-v="alt">表裏交互</button></div></div>
+    <div class="opt"><span>重力（小さいほどゆっくり）</span><div class="seg" data-k="grav"><button data-v="1">100%</button><button data-v="0.75">75%</button><button data-v="0.5">50%</button></div></div>
+    <div class="opt"><span>ボールの色</span><div class="seg" data-k="ball"><button data-v="orange">オレンジ</button><button data-v="white">白</button></div></div>
+    <div class="opt"><span>部屋の机や壁でもはねる（MR）</span><div class="seg" data-k="env"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
+    <div class="opt"><span>効果音</span><div class="seg" data-k="sound"><button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
+  </div>
+</section>
+
+<style>
+.how{padding-block:30px 8px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:8px 36px}
+.how ul{margin:0 0 18px;padding-left:1.2em}
+.how li{margin:5px 0}
+.how li b{color:var(--ball)}
+</style>
+<section class="how wrap">
+  <h2>遊び方</h2>
+  <div class="cols">
+    <div>
+      <h3>MR・VR（Quest 3）</h3>
+      <ul>
+        <li><b>持ち方</b>：コントローラーを握ったまま手のひらを上に向けると、赤いフォア面が上を向くよ</li>
+        <li><b>ラケット側のトリガー</b>：ラケットの真上からボールを落とす</li>
+        <li><b>反対の手のトリガー</b>：押してるあいだボールをつまむ。離すと落とす・投げる</li>
+        <li><b>グリップ</b>：押した手にラケットを持ちかえ</li>
+        <li><b>A / X</b>：ルール切替　<b>B / Y</b>：重力切替</li>
+        <li><b>ラケット側のスティック</b>：ラケットの向きを微調整（押しこむとリセット）</li>
+        <li>ハンドトラッキングでもOK。指でつまむ動きがトリガーのかわりになるよ</li>
+      </ul>
+      <h3>ルール</h3>
+      <ul>
+        <li>玉がラケット以外（床・机・壁）にさわったら、そこで記録確定</li>
+        <li>前に打った高さから8cm以上あがらないとカウントしない</li>
+        <li>表裏交互：赤（フォア面）と黒（バック面）を交互に打つ。同じ面で続けたらアウト</li>
+      </ul>
+    </div>
+    <div>
+      <h3>PC</h3>
+      <ul>
+        <li><b>マウス</b>：ラケットを動かす（上下で高さが変わる）</li>
+        <li><b>クリック / スペース</b>：ボールを出す</li>
+        <li><b>← →（A / D）</b>：押してるあいだラケットを傾ける</li>
+        <li><b>Esc</b>：やめる</li>
+        <li>スマホなら指でなぞって動かして、タップでボールが出るよ</li>
+      </ul>
+      <h3>Questで遊ぶとき</h3>
+      <ul>
+        <li>Quest 3のブラウザで、このページを<b>直接</b>開いたときにMRを起動できるよ</li>
+        <li>ほかのページに埋め込まれた表示の中だとXRが許可されないことがあるから、そのときはこのHTMLをGitHub PagesみたいなHTTPSのサイトに置いて開いてね</li>
+        <li>机や壁ではねるのは、Questの「空間設定」で部屋をスキャンしてあるときだけだよ</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<style>
+.recs{padding-block:30px 40px}
+#recs{display:grid;gap:8px;max-width:760px}
+.rec{display:grid;grid-template-columns:minmax(0,12em) minmax(0,1fr) 3.2em;gap:12px;align-items:center}
+.rec span{font-size:15px;color:var(--mute)}
+.rec i{display:block;height:14px;border-radius:7px;background:var(--ball);min-width:3px}
+.rec b{font:400 22px/1 var(--num);text-align:right}
+.rec.zero i{background:rgba(255,255,255,.25)}
+#bReset{margin-top:16px;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid rgba(255,255,255,.6);background:transparent;font-size:15px}
+.phys{margin:26px 0 0;max-width:70ch;color:var(--mute);font-size:14px}
+</style>
+<section class="recs wrap">
+  <h2>ベスト記録（この端末）</h2>
+  <div id="recs"></div>
+  <button id="bReset">記録を消す</button>
+  <p class="phys">物理メモ：玉は直径40mm・2.7gの中空球として、空気抵抗（速さの2乗に比例）、回転によるマグヌス力、ラケット面との摩擦（転がり条件と慣性モーメント 2/3·mr²）を、1フレームを細かく刻んで計算してるよ。ラケットの反発係数は0.84、卓球台は0.88。</p>
+</section>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+<script type="module">
+const $ = s => document.querySelector(s);
+const stage = $('#stage'), canvas = $('#c'), statusEl = $('#xrStatus');
+let THREE;
+try { THREE = await import('three'); }
+catch (err) { $('#loadErr').hidden = false; statusEl.textContent = ''; throw err; }
+const { Vector3: V3, Quaternion: QT } = THREE;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const DEG = Math.PI / 180;
+
+// ---------- 設定と記録 ----------
+const KEY = 'ppmr.v1';
+let stored = {};
+try { stored = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
+const settings = Object.assign({ hand: 'right', mode: 'normal', grav: 1, ball: 'orange', env: true, sound: true, beta: 20, phi: 0 }, stored.settings);
+const best = Object.assign({}, stored.best);
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ settings, best })); } catch {} }
+const bestKey = () => `${settings.mode}-${settings.grav}`;
+const MODE_LABEL = { normal: 'ふつう', alt: '表裏交互' };
+
+// ---------- 物理定数（SI単位） ----------
+const R = 0.02;                 // 玉の半径
+const ALPHA = 2 / 3;            // 中空球 I = (2/3) m r^2
+const K_DRAG = 0.1425;          // ρCdA/(2m)
+const K_MAG = 0.0057;           // ρAr/(2m)
+const SPIN_DAMP = 0.2;
+const BA = 0.076, BB = 0.079;   // ブレードの半径（横・縦）
+const HT = 0.005;               // ブレード＋ラバーの厚みの半分
+const BLADE_D = 0.12;           // 握りの中心からブレード中心まで
+const E_PADDLE = 0.84, MU_PADDLE = 0.9, MU_ENV = 0.35;
+const MIN_RISE = 0.08;
+
+// ---------- 描画まわり ----------
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0x000000, 0);
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+renderer.xr.setFoveation(0.4);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 1, 0.01, 60);
+camera.position.set(0.62, 1.42, 0.82);
+camera.lookAt(-0.02, 1.12, -0.08);
+scene.add(new THREE.HemisphereLight(0xeaf3ff, 0x2a3a52, 1.7));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(0.7, 3, 1.4);
+scene.add(sun);
+
+const FN = '"Dela Gothic One","Zen Kaku Gothic New",sans-serif';
+const FT = '"Zen Kaku Gothic New",system-ui,sans-serif';
+function canvasTex(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; }
+
+// 仮想の部屋（PCとVR用）：床と卓球台
+const env = new THREE.Group();
+scene.add(env);
+const floorMesh = new THREE.Mesh(new THREE.CircleGeometry(7, 48), new THREE.MeshStandardMaterial({ color: 0x17304f, roughness: 0.95 }));
+floorMesh.rotation.x = -Math.PI / 2;
+env.add(floorMesh);
+const grid = new THREE.GridHelper(14, 28, 0x6d93c4, 0x2b4a72);
+grid.material.transparent = true; grid.material.opacity = 0.3; grid.position.y = 0.002;
+env.add(grid);
+const TABLE = { cx: 0, cz: -1.95, hx: 0.7625, hz: 1.37, y: 0.76 };
+{
+  const [c, g] = mkCanvas(512, 920);
+  g.fillStyle = '#1b5aa3'; g.fillRect(0, 0, 512, 920);
+  g.strokeStyle = '#fff'; g.lineWidth = 12; g.strokeRect(6, 6, 500, 908);
+  g.fillStyle = '#fff'; g.fillRect(255, 0, 3, 920);
+  const topMat = new THREE.MeshStandardMaterial({ map: canvasTex(c), roughness: 0.55 });
+  const sideMat = new THREE.MeshStandardMaterial({ color: 0x123d70, roughness: 0.6 });
+  const top = new THREE.Mesh(new THREE.BoxGeometry(1.525, 0.03, 2.74), [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
+  top.position.set(TABLE.cx, TABLE.y - 0.015, TABLE.cz);
+  env.add(top);
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x1c2430, roughness: 0.7 });
+  for (const [x, z] of [[-0.6, -1.1], [0.6, -1.1], [-0.6, 1.1], [0.6, 1.1]]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, TABLE.y - 0.03, 0.05), legMat);
+    leg.position.set(TABLE.cx + x, (TABLE.y - 0.03) / 2, TABLE.cz + z);
+    env.add(leg);
+  }
+  const net = new THREE.Mesh(new THREE.PlaneGeometry(1.83, 0.1525), new THREE.MeshBasicMaterial({ color: 0x0a0f18, transparent: true, opacity: 0.55, side: THREE.DoubleSide }));
+  net.position.set(TABLE.cx, TABLE.y + 0.076, TABLE.cz);
+  env.add(net);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(1.83, 0.015, 0.006), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  band.position.set(TABLE.cx, TABLE.y + 0.145, TABLE.cz);
+  env.add(band);
+}
+
+// ぶつかる面（床・台・MRで見つけた机や壁）
+function mkSurf(o) { return Object.assign({ pos: new V3(), quat: new QT(), qinv: new QT(), normal: new V3(0, 1, 0), enabled: true, oneSided: false, flash: 0 }, o); }
+const floorSurf = mkSurf({ name: '床', e: 0.78, sound: 'floor', oneSided: true, contains: () => true });
+const tableSurf = mkSurf({ name: '台', e: 0.88, sound: 'table', oneSided: true, contains: (x, z) => Math.abs(x) <= TABLE.hx && Math.abs(z) <= TABLE.hz });
+tableSurf.pos.set(TABLE.cx, TABLE.y, TABLE.cz);
+const surfaces = [floorSurf, tableSurf];
+
+// 玉
+function ballTexture(base, ink) {
+  const [c, g] = mkCanvas(256, 128);
+  g.fillStyle = base; g.fillRect(0, 0, 256, 128);
+  g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(0, 62, 256, 4);
+  g.fillStyle = ink;
+  const star = (x, y, r) => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; g.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)); } g.closePath(); g.fill(); };
+  star(48, 36, 9); star(64, 36, 9); star(80, 36, 9);
+  g.font = `700 22px ${FT}`; g.textAlign = 'center'; g.fillText('40+', 192, 98);
+  return canvasTex(c);
+}
+const ballTex = { orange: ballTexture('#ff8a1f', '#8a2a00'), white: ballTexture('#f8f8f2', '#c8282e') };
+const ballMat = new THREE.MeshStandardMaterial({ map: ballTex[settings.ball] || ballTex.orange, roughness: 0.42 });
+const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 18), ballMat);
+ballMesh.visible = false;
+scene.add(ballMesh);
+
+// ラケット（ローカル座標：面の法線が+Z＝赤いフォア面、ブレードの先が+Y）
+const paddleMesh = new THREE.Group();
+let handleGroup;
+{
+  const wood = new THREE.MeshStandardMaterial({ color: 0xd8b27c, roughness: 0.75 });
+  const red = new THREE.MeshStandardMaterial({ color: 0xd42a2f, roughness: 0.6 });
+  const black = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.65 });
+  const disk = (h, z, mat, s) => { const geo = new THREE.CylinderGeometry(1, 1, h, 56); geo.rotateX(Math.PI / 2); geo.scale(BA * s, BB * s, 1); const m = new THREE.Mesh(geo, mat); m.position.z = z; paddleMesh.add(m); };
+  disk(0.006, 0, wood, 1);
+  disk(0.002, 0.004, red, 0.985);
+  disk(0.002, -0.004, black, 0.985);
+  handleGroup = new THREE.Group();
+  handleGroup.position.y = -BB + 0.004;
+  const hm = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.1, 0.021), wood);
+  hm.position.y = -0.05;
+  const fl = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.018, 0.023), wood);
+  fl.position.y = -0.092;
+  handleGroup.add(hm, fl);
+  paddleMesh.add(handleGroup);
+}
+scene.add(paddleMesh);
+
+// 影（ラケットの面と床・机に落とす）
+const [shc, shg] = mkCanvas(64, 64);
+{ const gr = shg.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.9)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); shg.fillStyle = gr; shg.fillRect(0, 0, 64, 64); }
+const shadowTex = new THREE.CanvasTexture(shc);
+const mkShadow = () => new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+const paddleShadow = mkShadow();
+paddleMesh.add(paddleShadow);
+const groundShadow = mkShadow();
+groundShadow.rotation.x = -Math.PI / 2;
+scene.add(groundShadow);
+
+// 当たったときの波紋と回数ポップアップ
+const ripples = [], pops = [];
+let ri = 0, pi = 0;
+for (let i = 0; i < 6; i++) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  m.visible = false; m.userData.t = 9; scene.add(m); ripples.push(m);
+}
+for (let i = 0; i < 4; i++) {
+  const [c, g] = mkCanvas(256, 128);
+  const tex = canvasTex(c);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+  s.scale.set(0.12, 0.06, 1); s.renderOrder = 10; s.visible = false;
+  s.userData = { g, tex, t: 9, y0: 0 };
+  scene.add(s); pops.push(s);
+}
+const Z_AXIS = new V3(0, 0, 1);
+function ripple(p, n, speed) {
+  const m = ripples[ri++ % ripples.length];
+  m.position.copy(p).addScaledVector(n, 0.0015);
+  m.quaternion.setFromUnitVectors(Z_AXIS, n);
+  m.userData.t = 0; m.userData.s = 0.03 + Math.min(speed, 4) * 0.008;
+  m.visible = true;
+}
+function popup(text, p, color) {
+  const s = pops[pi++ % pops.length], { g, tex } = s.userData;
+  g.clearRect(0, 0, 256, 128);
+  g.font = `400 84px ${FN}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = 'rgba(5,22,44,.85)';
+  g.strokeText(text, 128, 66); g.fillStyle = color; g.fillText(text, 128, 66);
+  tex.needsUpdate = true;
+  s.position.copy(p); s.position.x += 0.05; s.userData.y0 = p.y + 0.05;
+  s.userData.t = 0; s.visible = true;
+}
+
+// MR用のスコアボード
+const board = (() => {
+  const [c, g] = mkCanvas(1024, 576);
+  const tex = canvasTex(c);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.36), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+  m.visible = false; scene.add(m);
+  return { c, g, tex, m, placed: false, moving: false };
+})();
+
+// ---------- 状態 ----------
+const ball = { p: new V3(0, -9, 0), v: new V3(), w: new V3(), live: false, held: null, rest: 0 };
+const game = { state: 'idle', combo: 0, apexY: 0, lastSide: 0, separated: true, demo: true };
+const ui = { main: '', toast: '', toastT: 0, dirty: true };
+const head = { pos: new V3(0, 1.6, 0), quat: new QT() };
+const xr = { on: false, ar: false, session: null, handOnly: false };
+const pc = { active: false, ndc: new THREE.Vector2(), has: false, target: new V3(0, 1.05, 0), tilt: 0, keyL: false, keyR: false, down: null };
+
+function setMain(s) { ui.main = s; ui.dirty = true; }
+function toast(s, t = 1.6) { ui.toast = s; ui.toastT = t; ui.dirty = true; }
+const currentMsg = () => (ui.toastT > 0 ? ui.toast : ui.main);
+
+// ---------- 物理 ----------
+const _am = new V3();
+function accel(v, w, out) {
+  const s = v.length();
+  out.copy(v).multiplyScalar(-K_DRAG * s);
+  out.add(_am.crossVectors(w, v).multiplyScalar(K_MAG));
+  out.y -= 9.81 * settings.grav;
+  return out;
+}
+
+// 接触点の滑りを止める向きに摩擦力積を入れる（クーロン摩擦の上限つき）
+const _vt = new V3(), _dv = new V3(), _fm = new V3();
+function applyFriction(vr, vn, n, jn, mu) {
+  _vt.copy(vr).addScaledVector(n, -vn);
+  _vt.add(_fm.crossVectors(ball.w, n).multiplyScalar(-R));
+  const slip = _vt.length();
+  if (slip < 1e-6) return;
+  let k = ALPHA / (1 + ALPHA);
+  if (k * slip > mu * jn) k = mu * jn / slip;
+  _dv.copy(_vt).multiplyScalar(-k);
+  ball.v.add(_dv);
+  ball.w.add(_fm.crossVectors(n, _dv).multiplyScalar(-1 / (ALPHA * R)));
+}
+
+class Paddle {
+  constructor() {
+    this.P0 = new V3(); this.P1 = new V3(); this.Q0 = new QT(); this.Q1 = new QT();
+    this.vLin = new V3(); this.omega = new V3();
+    this.valid = false; this.active = false; this.side = 1; this.prevLz = null; this.touch = 0;
+  }
+  setPose(P, Q, dt, reset) {
+    if (!this.valid || reset) {
+      this.P0.copy(P); this.Q0.copy(Q); this.P1.copy(P); this.Q1.copy(Q);
+      this.vLin.set(0, 0, 0); this.omega.set(0, 0, 0); this.prevLz = null; this.valid = true;
+      return;
+    }
+    this.P0.copy(this.P1); this.Q0.copy(this.Q1);
+    this.P1.copy(P); this.Q1.copy(Q);
+    this.vLin.subVectors(this.P1, this.P0).divideScalar(dt);
+    const dq = _pq.copy(this.Q0).invert().premultiply(this.Q1);
+    if (dq.w < 0) { dq.x = -dq.x; dq.y = -dq.y; dq.z = -dq.z; dq.w = -dq.w; }
+    const sh = Math.hypot(dq.x, dq.y, dq.z);
+    if (sh > 1e-9) this.omega.set(dq.x, dq.y, dq.z).multiplyScalar(2 * Math.atan2(sh, dq.w) / (sh * dt));
+    else this.omega.set(0, 0, 0);
+  }
+  // t∈[0,1] はフレーム内の位置。姿勢を線形補間・球面補間して、すり抜けも拾う
+  collide(t) {
+    _P.lerpVectors(this.P0, this.P1, t);
+    _Q.slerpQuaternions(this.Q0, this.Q1, t);
+    _Qi.copy(_Q).invert();
+    _l.subVectors(ball.p, _P).applyQuaternion(_Qi);
+    const lz = _l.z, lim = R + HT, prev = this.prevLz;
+    this.prevLz = lz;
+    const inside = (_l.x * _l.x) / (BA * BA) + (_l.y * _l.y) / (BB * BB) <= 1;
+    let side;
+    if (inside && Math.abs(lz) < lim) side = this.side;
+    else if (inside && prev !== null && prev * lz < 0 && Math.abs(prev - lz) < 0.25) side = prev >= 0 ? 1 : -1;
+    else {
+      this.side = lz >= 0 ? 1 : -1;
+      if (!inside || Math.abs(lz) > lim + 0.006) game.separated = true;
+      return null;
+    }
+    _n.set(0, 0, side).applyQuaternion(_Q);
+    _c.set(_l.x, _l.y, side * HT).applyQuaternion(_Q).add(_P);
+    _u.crossVectors(this.omega, _r.subVectors(_c, _P)).add(this.vLin);
+    _vr.subVectors(ball.v, _u);
+    const vn = _vr.dot(_n);
+    ball.p.addScaledVector(_n, lim - side * lz);
+    this.prevLz = side * lim; this.side = side; this.touch = 0.1;
+    if (vn >= 0) return null;
+    const e = -vn < 0.12 ? 0 : E_PADDLE;
+    const jn = -(1 + e) * vn;
+    applyFriction(_vr, vn, _n, jn, MU_PADDLE);
+    ball.v.addScaledVector(_n, jn);
+    return { speed: -vn, side, point: _c.clone(), normal: _n.clone() };
+  }
+}
+const _P = new V3(), _Q = new QT(), _Qi = new QT(), _l = new V3(), _n = new V3(), _c = new V3(), _r = new V3(), _u = new V3(), _vr = new V3(), _pq = new QT();
+const paddle = new Paddle();
+
+const _sl = new V3(), _sn = new V3();
+function collideSurface(s) {
+  _sl.subVectors(ball.p, s.pos).applyQuaternion(s.qinv);
+  const d = _sl.y;
+  if (d >= R || d <= -R || !s.contains(_sl.x, _sl.z)) return null;
+  const side = s.oneSided || d >= 0 ? 1 : -1;
+  _sn.copy(s.normal).multiplyScalar(side);
+  ball.p.addScaledVector(_sn, R - side * d);
+  const vn = ball.v.dot(_sn);
+  if (vn >= 0) return null;
+  const e = -vn < 0.12 ? 0 : s.e;
+  const jn = -(1 + e) * vn;
+  applyFriction(ball.v, vn, _sn, jn, MU_ENV);
+  ball.v.addScaledVector(_sn, jn);
+  return { speed: -vn, point: ball.p.clone().addScaledVector(_sn, -R), normal: _sn.clone() };
+}
+
+const _a = new V3();
+function physics(dt) {
+  if (!ball.live) return;
+  if (ball.held) return;
+  const spd = ball.v.length() + (paddle.active ? paddle.vLin.length() + paddle.omega.length() * 0.2 : 0);
+  const n = clamp(Math.ceil(dt * spd / 0.006), 3, 48), h = dt / n;
+  for (let i = 1; i <= n; i++) {
+    ball.v.addScaledVector(accel(ball.v, ball.w, _a), h);
+    if (ball.v.lengthSq() > 400) ball.v.setLength(20);
+    ball.p.addScaledVector(ball.v, h);
+    ball.w.multiplyScalar(1 - SPIN_DAMP * h);
+    if (paddle.active) { const hit = paddle.collide(i / n); if (hit) onPaddleHit(hit); }
+    for (const s of surfaces) if (s.enabled) { const hit = collideSurface(s); if (hit) onSurfaceHit(hit, s); }
+  }
+  if (ball.p.y > game.apexY) game.apexY = ball.p.y;
+  paddle.touch -= dt;
+  ball.rest = ball.v.lengthSq() < 0.0025 ? ball.rest + dt : 0;
+  const far = Math.hypot(ball.p.x - head.pos.x, ball.p.z - head.pos.z) > 8;
+  if ((ball.rest > 1.2 && paddle.touch <= 0) || ball.p.y < -3 || far) despawn();
+}
+
+// ---------- ゲームのルール ----------
+function onPaddleHit(hit) {
+  if (hit.speed > 0.2) {
+    playHit('paddle', hit.speed, hit.point);
+    ripple(hit.point, hit.normal, hit.speed);
+    if (xr.on) buzz(settings.hand, clamp(0.12 + hit.speed * 0.22, 0.12, 1), 16);
+  }
+  const wasSep = game.separated;
+  game.separated = false;
+  if (hit.speed < 0.35 || !wasSep || game.state === 'over') return;
+  if (game.apexY - ball.p.y < MIN_RISE) {
+    if (game.state === 'play' && hit.speed > 0.5) popup('低い', hit.point, '#9fc3ff');
+    return;
+  }
+  if (settings.mode === 'alt' && !game.demo && game.lastSide === hit.side) { endRun('同じ面で続けて打っちゃった'); return; }
+  game.lastSide = hit.side;
+  game.apexY = ball.p.y;
+  game.combo++;
+  game.state = 'play';
+  popup(String(game.combo), hit.point, hit.side > 0 ? '#ff7a7a' : '#ffffff');
+  if (ui.main) setMain('');
+  ui.dirty = true;
+}
+function onSurfaceHit(hit, s) {
+  if (hit.speed > 0.25) { playHit(s.sound, hit.speed, hit.point); s.flash = 1; }
+  if (hit.speed > 0.6) ripple(hit.point, hit.normal, hit.speed * 0.6);
+  if ((game.state === 'play' || game.state === 'ready') && hit.speed > 0.15) {
+    endRun(s.name === '床' ? '床に落ちちゃった' : `${s.name}に当たっちゃった`);
+  }
+}
+function endRun(msg) {
+  if (game.state === 'over' || game.state === 'idle') return;
+  const c = game.combo;
+  game.state = 'over';
+  let rec = false;
+  if (!game.demo && c > 0 && c > (best[bestKey()] || 0)) { best[bestKey()] = c; save(); renderRecords(); rec = true; }
+  if (rec) { setMain(`新記録！ ${c}回　${msg}`); fanfare(); }
+  else setMain(c ? `${msg}　${c}回` : msg);
+}
+function spawnBall(p, v) {
+  if (game.state === 'play') endRun('打ち直し');
+  else if (game.state !== 'over') setMain('');
+  ball.p.copy(p); ball.v.set(0, 0, 0); if (v) ball.v.copy(v);
+  ball.w.set(0, 0, 0); ball.live = true; ball.held = null; ball.rest = 0;
+  Object.assign(game, { state: 'ready', combo: 0, apexY: p.y, lastSide: 0, separated: true });
+  ballMesh.visible = true;
+  paddle.prevLz = null;
+  ui.dirty = true;
+}
+function despawn() {
+  if (game.state === 'play' || game.state === 'ready') endRun('ボールがどこかへ');
+  ball.live = false; ball.held = null; ballMesh.visible = false;
+  ui.dirty = true;
+}
+const hintServe = () => (xr.on ? (xr.handOnly ? 'つまむとボールが出るよ' : 'トリガーでボールを出す') : pc.active ? 'クリックかスペースでボールを出す' : '');
+function spawnAbovePaddle() {
+  if (!paddle.active) return;
+  spawnBall(_sp.copy(paddle.P1).add(_sp2.set(0, 0.26, 0)));
+}
+const _sp = new V3(), _sp2 = new V3();
+
+// ---------- 効果音・振動 ----------
+const audio = { ctx: null, buf: {} };
+function audioInit() {
+  if (audio.ctx) { audio.ctx.resume?.().catch(() => {}); return; }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  try { audio.ctx = new AC(); } catch { return; }
+  const synth = (modes, nt, na) => {
+    const sr = audio.ctx.sampleRate, len = Math.floor(sr * 0.16), b = audio.ctx.createBuffer(1, len, sr), d = b.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const t = i / sr; let s = 0;
+      for (const [f, tau, a] of modes) s += a * Math.exp(-t / tau) * Math.sin(2 * Math.PI * f * t);
+      s += na * (Math.random() * 2 - 1) * Math.exp(-t / nt);
+      d[i] = s * 0.45 * Math.min(1, i / 6);
+    }
+    return b;
+  };
+  audio.buf.paddle = synth([[1150, 0.011, 1], [2350, 0.005, 0.5], [640, 0.02, 0.35]], 0.0025, 0.55);
+  audio.buf.table = synth([[1520, 0.02, 1], [3100, 0.008, 0.45], [860, 0.03, 0.3]], 0.002, 0.5);
+  audio.buf.floor = synth([[520, 0.012, 1], [1400, 0.006, 0.4]], 0.003, 0.6);
+  audio.buf.soft = synth([[300, 0.012, 1]], 0.004, 0.3);
+}
+function playHit(kind, speed, pos) {
+  const ac = audio.ctx;
+  if (!ac || !settings.sound || ac.state !== 'running') return;
+  const src = ac.createBufferSource();
+  src.buffer = audio.buf[kind] || audio.buf.paddle;
+  src.playbackRate.value = 0.96 + Math.random() * 0.08;
+  const g = ac.createGain();
+  g.gain.value = Math.min(1, 0.1 + speed * 0.28);
+  src.connect(g);
+  const p = ac.createPanner();
+  p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = 0.6;
+  if (p.positionX) { p.positionX.value = pos.x; p.positionY.value = pos.y; p.positionZ.value = pos.z; } else p.setPosition(pos.x, pos.y, pos.z);
+  g.connect(p); p.connect(ac.destination);
+  src.start();
+}
+const _lf = new V3(), _lu = new V3();
+function updateListener(pos, quat) {
+  const ac = audio.ctx; if (!ac) return;
+  const L = ac.listener;
+  _lf.set(0, 0, -1).applyQuaternion(quat); _lu.set(0, 1, 0).applyQuaternion(quat);
+  if (L.positionX) {
+    L.positionX.value = pos.x; L.positionY.value = pos.y; L.positionZ.value = pos.z;
+    L.forwardX.value = _lf.x; L.forwardY.value = _lf.y; L.forwardZ.value = _lf.z;
+    L.upX.value = _lu.x; L.upY.value = _lu.y; L.upZ.value = _lu.z;
+  } else { L.setPosition(pos.x, pos.y, pos.z); L.setOrientation(_lf.x, _lf.y, _lf.z, _lu.x, _lu.y, _lu.z); }
+}
+function fanfare() {
+  const ac = audio.ctx;
+  if (!ac || !settings.sound) return;
+  const t0 = ac.currentTime;
+  [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+    const o = ac.createOscillator(), g = ac.createGain(), t = t0 + i * 0.09;
+    o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.16, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.4);
+  });
+}
+function buzz(hand, strength, ms) {
+  const gp = hands[hand]?.source?.gamepad;
+  try {
+    const a = gp?.hapticActuators?.[0];
+    if (a?.pulse) a.pulse(strength, ms);
+    else gp?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strength, weakMagnitude: strength });
+  } catch {}
+}
+
+// ---------- MR / VR ----------
+const hands = { left: mkHand(), right: mkHand() };
+function mkHand() { return { source: null, pos: new V3(), quat: new QT(), tracked: false, hist: [], btn: [] }; }
+const offQ = new QT();
+const _mb = new THREE.Matrix4(), _oq = new QT();
+const AX = { x: new V3(1, 0, 0), y: new V3(0, 1, 0), z: new V3(0, 0, 1), nx: new V3(-1, 0, 0), ny: new V3(0, -1, 0), nz: new V3(0, 0, -1) };
+// gripSpace：-Zが握った棒の向き、+Xが手の甲（右手）。手のひら側を赤いフォア面にする
+function computeOffQ() {
+  const r = settings.hand === 'right', s = r ? 1 : -1;
+  _mb.makeBasis(r ? AX.y : AX.ny, AX.nz, r ? AX.nx : AX.x);
+  offQ.setFromRotationMatrix(_mb);
+  offQ.multiply(_oq.setFromAxisAngle(AX.z, s * settings.beta * DEG));
+  offQ.multiply(_oq.setFromAxisAngle(AX.y, s * settings.phi * DEG));
+}
+computeOffQ();
+const _gP = new V3(), _gQ = new QT(), _hp = new V3();
+function holdPoint(h, out) { return out.set(0, 0, -0.07).applyQuaternion(h.quat).add(h.pos); }
+
+const planeSurfs = new Map();
+const LABELS = [['table', '机', 0.87, 'table'], ['desk', '机', 0.87, 'table'], ['couch', 'ソファ', 0.35, 'soft'], ['bed', 'ベッド', 0.3, 'soft'], ['wall', '壁', 0.75, 'floor'], ['door', 'ドア', 0.7, 'floor'], ['window', '窓', 0.8, 'table'], ['ceiling', '天井', 0.75, 'floor'], ['screen', '画面', 0.75, 'table'], ['shelf', '棚', 0.75, 'table'], ['storage', '棚', 0.75, 'table']];
+function inPoly(poly, x, z) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function updatePlanes(frame, ref, now) {
+  const set = frame.detectedPlanes;
+  if (!set) return;
+  for (const [pl, s] of planeSurfs) if (!set.has(pl)) { scene.remove(s.line); surfaces.splice(surfaces.indexOf(s), 1); planeSurfs.delete(pl); }
+  for (const pl of set) {
+    const label = (pl.semanticLabel || '').toLowerCase();
+    if (label === 'floor') continue;
+    const pose = frame.getPose(pl.planeSpace, ref);
+    if (!pose) continue;
+    let s = planeSurfs.get(pl);
+    if (!s) {
+      const hit = LABELS.find(([k]) => label.includes(k)) || ['', 'なにか', 0.72, 'table'];
+      s = mkSurf({ name: hit[1], e: hit[2], sound: hit[3], poly: [], born: now, changed: -1 });
+      s.contains = (x, z) => inPoly(s.poly, x, z);
+      s.line = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x8fdcff, transparent: true, opacity: 0 }));
+      scene.add(s.line);
+      planeSurfs.set(pl, s); surfaces.push(s);
+    }
+    if (s.changed !== pl.lastChangedTime) {
+      s.changed = pl.lastChangedTime;
+      s.poly = [...pl.polygon].map(p => [p.x, p.z]);
+      s.line.geometry.dispose();
+      s.line.geometry = new THREE.BufferGeometry().setFromPoints(s.poly.map(([x, z]) => new V3(x, 0.003, z)));
+    }
+    const { position: p, orientation: o } = pose.transform;
+    s.pos.set(p.x, p.y, p.z); s.quat.set(o.x, o.y, o.z, o.w); s.qinv.copy(s.quat).invert();
+    s.normal.set(0, 1, 0).applyQuaternion(s.quat);
+    s.line.position.copy(s.pos); s.line.quaternion.copy(s.quat);
+    s.enabled = settings.env;
+    const age = now - s.born;
+    s.line.material.opacity = settings.env ? Math.max(clamp(1 - (age - 2.5) / 2, 0, 1) * 0.7, s.flash * 0.8) : 0;
+    s.line.visible = s.line.material.opacity > 0.01;
+  }
+}
+function clearPlanes() {
+  for (const [, s] of planeSurfs) { scene.remove(s.line); surfaces.splice(surfaces.indexOf(s), 1); }
+  planeSurfs.clear();
+}
+
+function setHand(h) {
+  if (settings.hand === h) return;
+  settings.hand = h; save(); computeOffQ(); paddle.valid = false; syncSegs();
+  if (ball.held === h) ball.held = null;
+  toast(`ラケットを${h === 'right' ? '右手' : '左手'}に持ちかえたよ`);
+}
+function cycleMode() {
+  if (game.state === 'play') endRun('ルール変更');
+  settings.mode = settings.mode === 'normal' ? 'alt' : 'normal'; save(); syncSegs(); ui.dirty = true;
+  toast(`ルール：${MODE_LABEL[settings.mode]}`);
+}
+function cycleGrav() {
+  if (game.state === 'play') endRun('重力変更');
+  const gs = [1, 0.75, 0.5];
+  settings.grav = gs[(gs.indexOf(settings.grav) + 1) % gs.length]; save(); syncSegs(); ui.dirty = true;
+  toast(`重力 ${Math.round(settings.grav * 100)}%`);
+}
+function grabBall(hand) {
+  const h = hands[hand];
+  if (!h.tracked) return;
+  if (game.state === 'play') endRun('打ち直し');
+  else if (game.state !== 'over') setMain('');
+  ball.live = true; ball.held = hand; ball.v.set(0, 0, 0); ball.w.set(0, 0, 0);
+  Object.assign(game, { state: 'ready', combo: 0, lastSide: 0, separated: true });
+  holdPoint(h, ball.p); ballMesh.visible = true; ui.dirty = true;
+}
+function releaseBall() {
+  const h = hands[ball.held];
+  ball.held = null;
+  const hs = h.hist, now = hs.length ? hs[hs.length - 1].t : 0;
+  let o = hs.length - 1;
+  while (o > 0 && now - hs[o - 1].t < 0.09) o--;
+  if (hs.length > 1 && now > hs[o].t) ball.v.subVectors(hs[hs.length - 1].p, hs[o].p).divideScalar(now - hs[o].t);
+  if (ball.v.length() > 8) ball.v.setLength(8);
+  game.apexY = ball.p.y; game.separated = true; paddle.prevLz = null;
+}
+
+function pollButtons(dt) {
+  let adjusting = false;
+  for (const hand of ['left', 'right']) {
+    const h = hands[hand], src = h.source;
+    if (!src || src.hand || !src.gamepad) continue;
+    const gp = src.gamepad;
+    const edge = i => { const p = !!gp.buttons[i]?.pressed, was = h.btn[i]; h.btn[i] = p; return p && !was; };
+    if (edge(4)) cycleMode();
+    if (edge(5)) cycleGrav();
+    const stick = edge(3);
+    if (hand !== settings.hand) continue;
+    if (stick) { settings.beta = 20; settings.phi = 0; computeOffQ(); save(); toast('ラケットの向きをリセット'); }
+    const ax = gp.axes[2] || 0, ay = gp.axes[3] || 0;
+    if (Math.abs(ay) > 0.35) { settings.beta = clamp(settings.beta - ay * 50 * dt, -40, 80); adjusting = true; }
+    if (Math.abs(ax) > 0.35) { settings.phi = clamp(settings.phi + ax * 50 * dt, -45, 45); adjusting = true; }
+  }
+  if (adjusting) { computeOffQ(); toast(`ラケットの向き ${Math.round(settings.beta)}°　ひねり ${Math.round(settings.phi)}°`, 1.2); xr.adjusted = true; }
+  else if (xr.adjusted) { xr.adjusted = false; save(); }
+}
+
+function xrInput(frame, dt, reset, now) {
+  const ref = renderer.xr.getReferenceSpace();
+  const vp = frame.getViewerPose(ref);
+  if (vp) {
+    const { position: p, orientation: o } = vp.transform;
+    head.pos.set(p.x, p.y, p.z); head.quat.set(o.x, o.y, o.z, o.w);
+  }
+  for (const k of ['left', 'right']) hands[k].tracked = false;
+  let anyCtrl = false, anyHand = false;
+  for (const src of frame.session.inputSources) {
+    const h = hands[src.handedness];
+    if (!h || !src.gripSpace) continue;
+    h.source = src;
+    if (src.hand) anyHand = true; else anyCtrl = true;
+    const pose = frame.getPose(src.gripSpace, ref);
+    if (!pose) continue;
+    const { position: p, orientation: o } = pose.transform;
+    h.pos.set(p.x, p.y, p.z); h.quat.set(o.x, o.y, o.z, o.w); h.tracked = true;
+    h.hist.push({ t: now, p: holdPoint(h, new V3()) });
+    if (h.hist.length > 8) h.hist.shift();
+  }
+  const hm = anyHand && !anyCtrl;
+  if (hm !== xr.handOnly) { xr.handOnly = hm; ui.dirty = true; }
+  const ph = hands[settings.hand];
+  if (ph.tracked) {
+    _gQ.copy(ph.quat).multiply(offQ);
+    _gP.set(0, BLADE_D, 0).applyQuaternion(_gQ).add(ph.pos);
+    paddle.setPose(_gP, _gQ, dt, reset || !paddle.active);
+    paddle.active = true;
+  } else paddle.active = false;
+  if (ball.held) {
+    const h = hands[ball.held];
+    if (h.tracked) holdPoint(h, ball.p);
+  }
+  pollButtons(dt);
+  if (xr.ar) updatePlanes(frame, ref, now);
+  updateListener(head.pos, head.quat);
+}
+
+async function startXR(mode) {
+  audioInit();
+  if (!navigator.xr) return;
+  const opt = { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking'] };
+  if (mode === 'immersive-ar' && settings.env) opt.optionalFeatures.push('plane-detection');
+  let session;
+  try { session = await navigator.xr.requestSession(mode, opt); }
+  catch (err) {
+    statusEl.innerHTML = '';
+    statusEl.textContent = `XRを開始できなかったよ（${err.name}）。埋め込み表示の中なら、ページを直接開いてみてね。`;
+    return;
+  }
+  xr.on = true; xr.ar = mode === 'immersive-ar'; xr.session = session;
+  env.visible = !xr.ar;
+  scene.background = xr.ar ? null : new THREE.Color(0x0a2648);
+  tableSurf.enabled = !xr.ar;
+  handleGroup.scale.y = 0.45;
+  session.addEventListener('end', onXREnd);
+  session.addEventListener('selectstart', e => {
+    const h = e.inputSource.handedness;
+    if (h !== 'left' && h !== 'right') return;
+    audioInit();
+    if (h === settings.hand) spawnAbovePaddle(); else grabBall(h);
+  });
+  session.addEventListener('selectend', e => { if (ball.held && ball.held === e.inputSource.handedness) releaseBall(); });
+  session.addEventListener('squeezestart', e => { const h = e.inputSource.handedness; if (h === 'left' || h === 'right') setHand(h); });
+  await renderer.xr.setSession(session);
+  try { if (session.supportedFrameRates && [...session.supportedFrameRates].includes(90)) session.updateTargetFrameRate(90).catch(() => {}); } catch {}
+  game.demo = false; despawn();
+  Object.assign(game, { state: 'idle', combo: 0 });
+  board.placed = false; board.m.visible = true;
+  paddle.valid = false;
+  setMain('');
+}
+function onXREnd() {
+  xr.on = false; xr.ar = false; xr.session = null;
+  env.visible = true; scene.background = null; tableSurf.enabled = true;
+  handleGroup.scale.y = 1;
+  board.m.visible = false; clearPlanes();
+  for (const k of ['left', 'right']) Object.assign(hands[k], { source: null, tracked: false, hist: [], btn: [] });
+  toDemo();
+  resize();
+}
+
+// ---------- PC・デモ ----------
+const QBASE_PC = new QT().setFromRotationMatrix(new THREE.Matrix4().makeBasis(AX.x, AX.nz, AX.y));
+const raycaster = new THREE.Raycaster(), zPlane = new THREE.Plane(new V3(0, 0, 1), 0), _hit = new V3();
+const ap = { x: 0, y: 0.97, tilt: 0, wait: 0, hT: 0.3, lastCombo: -1 };
+const _pp = new V3(), _pv = new V3(), _pw = new V3(), _pa = new V3();
+function predictDescend(yc) {
+  _pp.copy(ball.p); _pv.copy(ball.v); _pw.copy(ball.w);
+  const h = 1 / 240;
+  for (let t = h; t < 3; t += h) {
+    _pv.addScaledVector(accel(_pv, _pw, _pa), h);
+    _pp.addScaledVector(_pv, h);
+    if (_pv.y < 0 && _pp.y <= yc) return { t, x: _pp.x, vx: _pv.x, vy: _pv.y };
+  }
+  return null;
+}
+// デモ用の自動ラケット：落下点を予測して、狙った高さに返すように下から当てる
+function autopilot(dt, P) {
+  const yI = 1.0, yc = yI + R + HT, e = E_PADDLE, g = 9.81 * settings.grav;
+  if (!ball.live || game.state === 'over') {
+    ap.wait += dt;
+    if (ap.wait > (ball.live ? 1.3 : 0.5)) { ap.wait = 0; spawnBall(_sp.set(ap.x, yI + 0.32, 0)); }
+  } else ap.wait = 0;
+  let ty = yI - 0.03, tx = ap.x, tilt = 0;
+  const pr = ball.live && !ball.held && game.state !== 'over' ? predictDescend(yc) : null;
+  if (pr) {
+    if (game.combo !== ap.lastCombo) { ap.lastCombo = game.combo; ap.hT = 0.22 + Math.random() * 0.16; }
+    const vin = Math.max(0, -pr.vy), vout = Math.sqrt(2 * g * ap.hT);
+    const u = Math.max(0, (vout - e * vin) / (1 + e));
+    ty = yI - u * Math.min(pr.t, 0.12);
+    if (pr.t > 0.06) tx = pr.x;
+    const T = 2 * vout / g;
+    tilt = clamp((-0.7 * pr.x / T - 0.6 * pr.vx) / ((1 + e) * Math.max(vin, 0.5)), -0.3, 0.3);
+  }
+  ap.x += (tx - ap.x) * (1 - Math.exp(-dt * 14));
+  ap.y = ty;
+  ap.tilt += (tilt - ap.tilt) * (1 - Math.exp(-dt * 10));
+  P.set(ap.x, ap.y, 0);
+  return ap.tilt;
+}
+const _tq = new QT();
+function pcInput(dt, reset) {
+  let tilt;
+  if (pc.active) {
+    if (pc.has) {
+      raycaster.setFromCamera(pc.ndc, camera);
+      if (raycaster.ray.intersectPlane(zPlane, _hit)) pc.target.copy(_hit);
+    }
+    pc.target.set(clamp(pc.target.x, -0.5, 0.5), clamp(pc.target.y, 0.82, 1.55), 0);
+    const want = (pc.keyR - pc.keyL) * 0.38;
+    pc.tilt += (want - pc.tilt) * (1 - Math.exp(-dt * 12));
+    _gP.copy(pc.target); tilt = pc.tilt;
+  } else tilt = autopilot(dt, _gP);
+  _gQ.copy(QBASE_PC).premultiply(_tq.setFromAxisAngle(AX.z, -tilt));
+  paddle.setPose(_gP, _gQ, dt, reset);
+  paddle.active = true;
+  head.pos.copy(camera.position); head.quat.copy(camera.quaternion);
+  updateListener(head.pos, head.quat);
+}
+function toDemo() {
+  pc.active = false; game.demo = true;
+  stage.classList.remove('playing');
+  $('#cta').hidden = false; $('#pcbar').hidden = true;
+  ball.live = false; ballMesh.visible = false;
+  Object.assign(game, { state: 'idle', combo: 0 }); ap.wait = 0;
+  setMain(''); paddle.valid = false;
+}
+function toPC() {
+  audioInit();
+  pc.active = true; game.demo = false;
+  stage.classList.add('playing');
+  $('#cta').hidden = true; $('#pcbar').hidden = false;
+  ball.live = false; ballMesh.visible = false;
+  Object.assign(game, { state: 'idle', combo: 0 });
+  setMain(''); paddle.valid = false;
+  $('#bServe').focus({ preventScroll: true });
+}
+function serveFromPC() { if (pc.active) { audioInit(); spawnAbovePaddle(); } }
+
+canvas.addEventListener('pointermove', e => {
+  const r = canvas.getBoundingClientRect();
+  pc.ndc.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  pc.has = true;
+});
+canvas.addEventListener('pointerdown', e => {
+  if (!pc.active) return;
+  pc.down = { t: performance.now(), x: e.clientX, y: e.clientY, type: e.pointerType };
+  if (e.pointerType === 'mouse') serveFromPC();
+});
+canvas.addEventListener('pointerup', e => {
+  const d = pc.down; pc.down = null;
+  if (!pc.active || !d || d.type === 'mouse') return;
+  if (performance.now() - d.t < 250 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12) serveFromPC();
+});
+addEventListener('keydown', e => {
+  if (!pc.active) return;
+  const k = e.key.toLowerCase();
+  if (k === ' ') { e.preventDefault(); if (!e.repeat) serveFromPC(); }
+  else if (k === 'arrowleft' || k === 'a') { pc.keyL = true; e.preventDefault(); }
+  else if (k === 'arrowright' || k === 'd') { pc.keyR = true; e.preventDefault(); }
+  else if (k === 'escape') toDemo();
+});
+addEventListener('keyup', e => {
+  const k = e.key.toLowerCase();
+  if (k === 'arrowleft' || k === 'a') pc.keyL = false;
+  if (k === 'arrowright' || k === 'd') pc.keyR = false;
+});
+$('#bPC').addEventListener('click', toPC);
+$('#bQuit').addEventListener('click', toDemo);
+$('#bServe').addEventListener('click', serveFromPC);
+$('#bAR').addEventListener('click', () => startXR('immersive-ar'));
+$('#bVR').addEventListener('click', () => startXR('immersive-vr'));
+
+// ---------- 見た目の更新 ----------
+const _q1 = new QT(), _ax = new V3(), _s1 = new V3(), _s2 = new V3(), _sq = new QT();
+function updateFx(dt) {
+  paddleMesh.visible = paddle.active;
+  paddleMesh.position.copy(paddle.P1); paddleMesh.quaternion.copy(paddle.Q1);
+  ballMesh.position.copy(ball.p);
+  const wl = ball.w.length();
+  if (wl > 1e-4) ballMesh.quaternion.premultiply(_q1.setFromAxisAngle(_ax.copy(ball.w).divideScalar(wl), wl * dt));
+  for (const m of ripples) {
+    if (!m.visible) continue;
+    m.userData.t += dt;
+    const k = m.userData.t / 0.35;
+    if (k >= 1) { m.visible = false; continue; }
+    m.scale.setScalar(0.006 + m.userData.s * k);
+    m.material.opacity = 0.85 * (1 - k);
+  }
+  for (const s of pops) {
+    if (!s.visible) continue;
+    s.userData.t += dt;
+    const k = s.userData.t / 0.75;
+    if (k >= 1) { s.visible = false; continue; }
+    s.position.y = s.userData.y0 + 0.07 * k;
+    s.material.opacity = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+  }
+  for (const s of surfaces) if (s.flash > 0) s.flash = Math.max(0, s.flash - dt * 1.5);
+  updateShadows();
+}
+function updateShadows() {
+  paddleShadow.visible = false; groundShadow.visible = false;
+  if (!ball.live || ball.held) return;
+  if (paddle.active) {
+    _s1.set(0, 0, 1).applyQuaternion(paddle.Q1);
+    const ny = _s1.y;
+    if (Math.abs(ny) > 0.25) {
+      const t = _s2.subVectors(ball.p, paddle.P1).dot(_s1) / ny;
+      if (t > 0 && t < 1.2) {
+        _s2.copy(ball.p); _s2.y -= t;
+        _s2.sub(paddle.P1).applyQuaternion(_sq.copy(paddle.Q1).invert());
+        if ((_s2.x / BA) ** 2 + (_s2.y / BB) ** 2 < 1) {
+          const k = clamp(1 - t, 0, 1);
+          paddleShadow.position.set(_s2.x, _s2.y, (ny > 0 ? 1 : -1) * (HT + 0.0008));
+          paddleShadow.scale.setScalar(R * (1.05 + t * 0.7));
+          paddleShadow.material.opacity = 0.1 + 0.55 * k * k;
+          paddleShadow.visible = true;
+        }
+      }
+    }
+  }
+  let topY = -Infinity;
+  for (const s of surfaces) {
+    if (!s.enabled || s.normal.y < 0.9) continue;
+    _s2.subVectors(ball.p, s.pos).applyQuaternion(s.qinv);
+    if (_s2.y < -0.01 || !s.contains(_s2.x, _s2.z)) continue;
+    const y = ball.p.y - _s2.y;
+    if (y > topY) topY = y;
+  }
+  if (topY > -Infinity) {
+    const hgt = ball.p.y - topY;
+    if (hgt < 2.5) {
+      groundShadow.position.set(ball.p.x, topY + 0.002, ball.p.z);
+      groundShadow.scale.setScalar(R * (1.1 + hgt * 0.8));
+      groundShadow.material.opacity = 0.12 + 0.5 * clamp(1 - hgt / 1.5, 0, 1) ** 2;
+      groundShadow.visible = true;
+    }
+  }
+}
+const _bf = new V3(), _bt = new V3(), _bd = new V3();
+function updateBoard(dt) {
+  _bf.set(0, 0, -1).applyQuaternion(head.quat); _bf.y = 0;
+  if (_bf.lengthSq() < 0.02) return;
+  _bf.normalize();
+  _bt.copy(head.pos).addScaledVector(_bf, 1.25); _bt.y = head.pos.y - 0.1;
+  if (!board.placed) { board.m.position.copy(_bt); board.placed = true; }
+  else {
+    _bd.subVectors(board.m.position, head.pos); _bd.y = 0;
+    const dist = _bd.length();
+    if (_bd.angleTo(_bf) > 0.95 || dist > 2.4 || dist < 0.5) board.moving = true;
+    if (board.moving) {
+      board.m.position.lerp(_bt, 1 - Math.exp(-dt * 3));
+      if (board.m.position.distanceTo(_bt) < 0.05) board.moving = false;
+    }
+  }
+  board.m.lookAt(head.pos.x, board.m.position.y, head.pos.z);
+}
+function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function fitText(g, s, max, size, family, weight) {
+  let fs = size; g.font = `${weight} ${fs}px ${family}`;
+  while (g.measureText(s).width > max && fs > 14) { fs -= 2; g.font = `${weight} ${fs}px ${family}`; }
+}
+function drawBoard() {
+  const { g } = board, W = 1024, H = 576;
+  g.clearRect(0, 0, W, H);
+  rr(g, 6, 6, W - 12, H - 12, 40);
+  g.fillStyle = 'rgba(8,36,70,0.9)'; g.fill();
+  g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(W * 0.56, 48, 4, 300);
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillStyle = '#b8cbe3'; g.font = `700 34px ${FT}`; g.fillText('いまの回数', 56, 96);
+  const n = String(game.combo);
+  g.fillStyle = '#fff'; fitText(g, n, W * 0.47, 220, FN, 400); g.fillText(n, 50, 320);
+  const x2 = W * 0.61;
+  g.fillStyle = '#b8cbe3'; g.font = `700 32px ${FT}`; g.fillText('ベスト', x2, 96);
+  g.fillStyle = '#ff8a1f'; g.font = `400 104px ${FN}`; g.fillText(String(best[bestKey()] || 0), x2, 208);
+  g.fillStyle = '#fff'; g.font = `700 34px ${FT}`;
+  g.fillText(`ルール ${MODE_LABEL[settings.mode]}`, x2, 272);
+  g.fillText(`重力 ${Math.round(settings.grav * 100)}%`, x2, 322);
+  const msg = currentMsg(), hint = ball.live ? '' : hintServe();
+  g.textAlign = 'center';
+  if (msg) { g.fillStyle = msg.startsWith('新記録') ? '#ffd166' : '#fff'; fitText(g, msg, W - 100, 46, FT, 700); g.fillText(msg, W / 2, 412); }
+  if (hint) { g.fillStyle = '#ff8a1f'; fitText(g, hint, W - 100, 36, FT, 700); g.fillText(hint, W / 2, 470); }
+  g.fillStyle = '#8fb0d6'; g.font = `500 27px ${FT}`;
+  g.fillText(xr.handOnly ? 'ラケット側でつまむ: ボール　反対の手でつまむ: 持って落とす' : 'トリガー: ボール　A/X: ルール　B/Y: 重力　スティック: 向き', W / 2, 532);
+  board.tex.needsUpdate = true;
+}
+function updateUI() {
+  if (!ui.dirty) return;
+  ui.dirty = false;
+  $('#hCombo').textContent = game.combo;
+  $('#hBest').textContent = best[bestKey()] || 0;
+  $('#hLabel').textContent = game.demo ? 'デモ' : 'いまの回数';
+  $('#hMsg').textContent = currentMsg();
+  $('#hHint').textContent = ball.live || game.demo ? '' : hintServe();
+  if (xr.on) drawBoard();
+}
+
+// ---------- 画面サイズ・ループ ----------
+function resize() {
+  if (renderer.xr.isPresenting) return;
+  const w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = camera.aspect < 1.2 ? Math.min(74, 50 * 1.2 / camera.aspect) : 50;
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(stage);
+resize();
+let onScreen = true;
+new IntersectionObserver(es => { onScreen = es[0].isIntersecting; }).observe(stage);
+
+let lastT = 0;
+function tick(t, frame, forceDt) {
+  let dt = forceDt ?? (lastT ? (t - lastT) / 1000 : 1 / 60);
+  lastT = t;
+  let reset = false;
+  if (!(dt > 0) || dt > 0.12) { dt = 1 / 60; reset = true; }
+  dt = Math.min(dt, 0.05);
+  if (frame) xrInput(frame, dt, reset, t / 1000);
+  else pcInput(dt, reset);
+  physics(dt);
+  updateFx(dt);
+  if (xr.on) updateBoard(dt);
+  if (ui.toastT > 0) { ui.toastT -= dt; if (ui.toastT <= 0) ui.dirty = true; }
+  updateUI();
+}
+function loop(t, frame) {
+  if (!frame && !onScreen) { lastT = 0; return; }
+  tick(t, frame);
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(loop);
+
+// ---------- 設定UI ----------
+function syncSegs() {
+  for (const seg of document.querySelectorAll('.seg')) {
+    const k = seg.dataset.k, cur = settings[k];
+    for (const b of seg.querySelectorAll('button')) {
+      const v = b.dataset.v;
+      const on = typeof cur === 'boolean' ? (v === '1') === cur : typeof cur === 'number' ? parseFloat(v) === cur : v === cur;
+      b.setAttribute('aria-pressed', on);
+    }
+  }
+}
+for (const seg of document.querySelectorAll('.seg')) {
+  seg.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const k = seg.dataset.k, v = b.dataset.v;
+    const val = k === 'grav' ? parseFloat(v) : (k === 'env' || k === 'sound') ? v === '1' : v;
+    if (settings[k] === val) return;
+    if ((k === 'mode' || k === 'grav') && game.state === 'play') endRun('設定変更');
+    settings[k] = val; save(); syncSegs();
+    if (k === 'hand') { computeOffQ(); paddle.valid = false; }
+    if (k === 'ball') ballMat.map = ballTex[val];
+    if (k === 'sound' && val) audioInit();
+    ui.dirty = true;
+  });
+}
+syncSegs();
+
+const GRAVS = [[1, '重力100%'], [0.75, '重力75%'], [0.5, '重力50%']];
+function renderRecords() {
+  let max = 1;
+  for (const m in MODE_LABEL) for (const [g] of GRAVS) max = Math.max(max, best[`${m}-${g}`] || 0);
+  const rows = [];
+  for (const m in MODE_LABEL) for (const [g, gl] of GRAVS) {
+    const v = best[`${m}-${g}`] || 0;
+    rows.push(`<div class="rec${v ? '' : ' zero'}"><span>${MODE_LABEL[m]}・${gl}</span><i style="width:${(v / max * 100).toFixed(1)}%"></i><b>${v}</b></div>`);
+  }
+  $('#recs').innerHTML = rows.join('');
+  ui.dirty = true;
+}
+renderRecords();
+let resetArm = 0;
+$('#bReset').addEventListener('click', e => {
+  if (performance.now() - resetArm > 3000) { resetArm = performance.now(); e.target.textContent = 'もう一回押すと消えるよ'; return; }
+  for (const k in best) delete best[k];
+  save(); renderRecords(); e.target.textContent = '記録を消す'; resetArm = 0;
+});
+
+document.fonts?.load?.(`40px "Dela Gothic One"`).then(() => { ui.dirty = true; }).catch(() => {});
+document.fonts?.load?.(`700 30px "Zen Kaku Gothic New"`).then(() => { ui.dirty = true; }).catch(() => {});
+
+// ---------- XRが使えるか確認 ----------
+(async () => {
+  const bAR = $('#bAR'), bVR = $('#bVR');
+  const fp = document.permissionsPolicy || document.featurePolicy;
+  const allowed = fp?.allowsFeature ? fp.allowsFeature('xr-spatial-tracking') : null;
+  if (!navigator.xr) {
+    statusEl.innerHTML = 'このブラウザはWebXRに対応してないみたい。<b>MRはQuest 3のブラウザ</b>で開いてね（PCで試すはできるよ）';
+    return;
+  }
+  if (allowed === false) {
+    statusEl.innerHTML = 'この埋め込み表示の中ではXRが許可されてないみたい。<b>ページを直接開くと</b>MRで遊べるよ';
+    return;
+  }
+  const sup = m => navigator.xr.isSessionSupported(m).catch(() => false);
+  const [ar, vr] = await Promise.all([sup('immersive-ar'), sup('immersive-vr')]);
+  bAR.disabled = !ar;
+  bVR.hidden = !vr; bVR.disabled = !vr;
+  statusEl.innerHTML = ar ? '<b>MRで遊べるよ！</b> ボタンを押すとパススルーで始まるよ'
+    : vr ? '<b>VRで遊べるよ</b>（パススルーなしの仮想ルーム）'
+    : `XR機器が見つからないみたい。<b>MRはQuest 3のブラウザ</b>で開いてね（PCで試すはできるよ）<small>　この画面のXR許可：${allowed === true ? 'あり' : '不明'}</small>`;
+})();
+
+// テスト用のフック
+window.__pp = { THREE, ball, game, paddle, settings, surfaces, hands, xr, pc, best, spawnBall, tick, updatePlanes, renderer, scene, camera, render: () => renderer.render(scene, camera), stop: () => renderer.setAnimationLoop(null), start: () => renderer.setAnimationLoop(loop) };
+</script>
+</body>
+</html>
